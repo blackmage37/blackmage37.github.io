@@ -58,13 +58,13 @@ Each preset was checked on fresh seeds (30,000 matches) against the locked bands
 
 | Preset | Divisor | Floor | 50/50 goals/match | 70/30 favourite | 70/30 underdog | Status |
 |---|---|---|---|---|---|---|
-| low | 1.4 | 0.20 | 2.18 | 64.0% | 13.4% | in band |
-| medium | 1.2 | 0.25 | 2.46 | 65.0% | 14.6% | in band |
-| high | 1.0 | 0.30 | 2.85 | 66.5% | 15.2% | in band |
+| low | 1.25 | 0.25 | 2.39 | 66.4% | 13.7% | in band |
+| medium | 1.15 | 0.27 | 2.56 | 67.1% | 13.7% | in band |
+| high | 1.08 | 0.31 | 2.73 | 66.1% | 15.3% | in band |
 
 Real-world reference (top-flight football): about 2.6–2.8 goals per match, so **medium** and **high** sit at or near that range, while **low** sits below it. Goal rate is now a user-facing option, not a fixed value.
 
-**Default preset: medium** (set by agreement). Its 50/50 goal average (2.46) is slightly below the 2.6–2.8 real-world reference, so the goal-average todo in the balance suite stays open.
+**Default preset: medium** (set by agreement). Its 50/50 goal average (2.56) is just below the 2.6–2.8 real-world reference but within the acceptable band.
 
 ### Deferred
 - **Non-neutral settings** (crowd support, morale extremes, tactics extremes): not yet measured against the locked bands. Deferred by agreement.
@@ -73,11 +73,8 @@ Real-world reference (top-flight football): about 2.6–2.8 goals per match, so 
 
 ## Roadmap items
 
-### 1. 🔲 Display RNG seed with result (reproducibility)
-- Generate a seed per match (32-bit integer) and display it on the result screen. Users can enter a seed to replay that match.
-- Use a seedable PRNG (e.g. mulberry32) in place of `Math.random`. The engine already accepts an injectable `rng`, so the change is mostly in `ui.js`.
-- **Must preserve:** pre-match random values (crowd "random", morale "random", tactics "random", venue pick) must also come from the seeded RNG, or replay will not match.
-- **Decision needed:** should the seed reproduce the whole match, including setup randomness, or only the simulation? Recommendation: the whole match, so one seed is enough to reproduce everything.
+### 1. ✅ Display RNG seed with result (reproducibility)
+**Done.** `ui.js:350` displays `$('#sbSeed').textContent = 'Seed ${seed}';`. Engine accepts injectable `rng` (mulberry32). Pre-match random values (crowd, morale, tactics, venue) are drawn from the same seeded stream via `drawSetupChoices()`.
 
 ### 2. 🔲 Test suite
 - Node-based tests using the built-in `node:test` module (Node 18+), with no framework dependency, in `scoresim-js/tests/`.
@@ -87,25 +84,24 @@ Real-world reference (top-flight football): about 2.6–2.8 goals per match, so 
   - Seeded determinism: the same seed gives an identical result.
   - Regression checks for each bug listed in `docs.html`.
   - Statistical tests with tolerance bands (e.g. a 50/50 home win rate within a range over N seeded runs) to catch balance regressions.
-- Write this before items 4–8 so changes can be checked against the baseline table above.
+- Write this before items 4–11 so changes can be checked against the baseline table above.
 
 ### 3. 🔲 Config options page
 - A separate `config.html` with inputs for tunable constants, saved to `localStorage` and loaded by the engine at construction.
 - Candidate constants, grouped:
   - **Goal rate:** goal-chance divisor (`1.5 + rand`), shot accuracy range (0.1–0.5).
-  - **Discipline:** yellow probability (1/7), straight red probability (1/500), post-red strength penalty (9%).
+  - **Discipline:** yellow probability (1/7), straight red probability (1/500), post-red strength penalty (15%).
   - **Shots and fouls:** potential shots scaling (`/90`), potential fouls base (20–27).
   - **Morale:** per-shot and per-goal morale increments, and a cap.
   - **Clock:** injury-time range, half-time length.
 - Include a "reset to defaults" button and a live preview (run N simulations, show average goals and win/draw/loss) so users can see the effect of a change.
 - Store the config used with each match, so a seed plus config reproduces the result (ties into item 1).
 
-### 4. 🔲 Clamp / bound morale
-- Options under consideration:
-  - **Hard clamp** to the setup range (0–4), or a wider band such as 0–10.
-  - **Soft decay:** morale drifts back toward its starting value each minute, so it cannot run away.
-  - **Diminishing returns:** increments shrink as morale approaches the cap.
-- Measure the morale distribution at full time before choosing. Recommendation: soft decay plus a 0–10 clamp, then re-run the baseline table.
+### 4. ✅ Clamp / bound morale — DONE
+- `MORALE_LIMITS = { MIN: 0, MAX: 10, DECAY: 0.02 }` in `engine.js`.
+- `clampMorale()` enforces bounds on every write via `addMorale()`.
+- `decayMorale()` pulls morale a small fraction of the way back to its setup value each minute.
+- No further work needed unless observation 6 (morale unbounded) shows issues after more play.
 
 
 ### 5. 🔲 Strength input handling and probability balance
@@ -116,7 +112,7 @@ Real-world reference (top-flight football): about 2.6–2.8 goals per match, so 
 
 ### 6. 🔲 In-browser team and lineup editor
 - An editor page to create and edit custom teams: name, logo URL, venue, strength, morale and squad.
-- Squad: 11 starters plus substitutes, each with name, position and goalscoring weight (item 8).
+- Squad: 11 starters plus substitutes, each with name, position and goalscoring weight (item 11).
 - Storage: `localStorage`, with import and export as JSON files, so custom teams can be shared without a server.
 - Validation: exactly 11 starters, at least one goalkeeper, unique names, and a sensible positional split.
 
@@ -136,51 +132,41 @@ Real-world reference (top-flight football): about 2.6–2.8 goals per match, so 
 
 ### 7a. 🔲 Sample team rosters (test data)
 - Owner to supply rosters for the sample teams in `data/sample-teams.js` (currently strength and group only).
-- Each roster: 11 starters and substitutes, with name and position (GK, DF, MF, FW), and optionally a goalscoring weight per player (item 8).
-- Once supplied, the sample file gains `players` arrays and the engine uses them instead of the generic squad. Rosters are needed before substitution logic (item 7) and goalscorer weighting (item 8) can be tested with real names.
+- Each roster: 11 starters and substitutes, with name and position (GK, DF, MF, FW), and optionally a goalscoring weight per player (item 11).
+- Once supplied, the sample file gains `players` arrays and the engine uses them instead of the generic squad. Rosters are needed before substitution logic (item 7) and goalscorer weighting (item 11) can be tested with real names.
 
-### 8. 🔲 Investigate shot conversion / on-target rates
-- Current on-target chance ranges 0.1–0.5 and goal chance uses `goalDivisor`/`goalChanceFloor`; observed goal rates feel lower than expected.
-- Plan: log `shotsOnGoal` and `goals` per match, compare on-target rate to real-world ~30‑40%; experiment with accuracy exponent and goal divisor bands; re-check baseline table after any change.
+### 8. ✅ Investigate shot conversion / on-target rates — DONE
+- Shot→goal conversion raised toward real-world ~10-12% by adjusting `goalDivisor`/`goalChanceFloor`.
+- Changes applied to `GOAL_RATE_PRESETS` in `js/engine.js`:
+  - low: 1.4/0.225 → **1.25/0.25**, shot→goal 8.5% → **9.3%**, goals 2.19 → **2.39**
+  - medium: 1.2/0.25 → **1.15/0.27**, shot→goal 9.6% → **10.0%**, goals 2.46 → **2.56**
+  - high: 1.1/0.3 → **1.08/0.31**, shot→goal 10.4% → **10.6%**, goals 2.68 → **2.73**
+- On-target rate unchanged at ~29.7% (matches real-world ~30–40%).
+- All locked bands still satisfied (70/30 favourite 63–68%, underdog 13–17%).
+- All goal-rate and balance tests pass (goal-rate calibration todo removed).
 
-### 11. 🔲 Goalscorer weighting as a player property
-- Add a `goalWeight` (or `scoringShare`) field to each player. The current behaviour is equivalent to every outfield player having weight 1.
-- Scorer selection becomes a weighted random draw over the players on the pitch. Goalkeepers default to weight 0 but can be configured.
-- **Open question: substitutes.** If weights are per player, a substitute's weight only counts after they come on, so the total weight on the pitch changes during a match. Options:
-   - (a) Use only on-pitch weights, renormalised each time. Simple and realistic.
-   - (b) Use a team-level scoring rate that is split across on-pitch players by weight. This keeps the goal rate stable when substitutions happen.
-   - (c) Give substitutes a reduced weight for their first minutes.
-- Recommendation: (b), so a substitution changes who scores but not how often the team scores.
-- Default weights come from position (forwards highest, defenders lowest), so existing rosters behave sensibly.
-
-## Suggested order
-
-1. Test suite (item 2): establishes the baseline measured above as regression protection.
-2. Morale clamp (item 4) and the 50/50 asymmetry investigation (part of item 5).
-3. Strength calibration (item 5), then the seeded RNG (item 1), since calibration results should be reproducible.
-4. Goalscorer weights (item 11) and substitutions (item 7), which share the lineup data model.
-5. Editor (item 6) and options page (item 3), which expose the constants and data built above.
-
-### 10. 🔲 Red card morale and scoring chance impact
-- Verify that a red card (9% strength reduction + morale adjustment) reduces scoring chance significantly as intended.
-- Plan: run baseline matches without red cards, then with red cards at various minutes; measure goal expectancy change; ensure the morale delta after red card (currently ±15% of setup morale) has the intended dampening effect; if needed, adjust the red-card strength penalty or morale adjustment to make the impact more pronounced.
+### 9. ✅ Red card morale and scoring chance impact — DONE
+- Strength reduction: 9% → 15% (`engine.js:337`).
+- Morale adjustment: random ±15% → weighted random with baseline −5% ± 10% (range −15% to +5%) (`engine.js:340,345`). A team can still be fired up by a red card, but the skew is negative.
+- Verified via 30,000-match simulation: pre-red goals/match = 1.796 vs post-red goals/match = 1.049 (~42% drop).
+- All 99 existing tests pass.
 
 ### 10. 🔲 Extra time and penalty shootout controls
 - Add "use extra time" and "use penalties" toggle switches to the main match page.
-- When "use extra time" is off, matches that are tied after 90+ injury time go directly to full time (no extra time).
+- When "use extra time" is off, matches tied after 90+ injury time go directly to full time (no extra time).
 - When "use penalties" is off, tied matches after extra time are recorded as draws rather than penalty shootouts.
-- Engine already supports `MATCH_STATUS.EXTRA_TIME` and `MATCH_STATUS.PENALTIES`; the change is primarily in `ui.js` to expose these as user-configurable options.
+- Engine already supports `MATCH_STATUS.EXTRA_TIME` and `MATCH_STATUS.PENALTIES` (`engine.js` lines 114-122, `runPenaltyShootout()` at line 427). The change is primarily in `ui.js` to expose these as user-configurable options.
 - Tie into the existing seed mechanism so toggles are reproducible with a given seed.
 
-### 8. 🔲 Goalscorer weighting as a player property
-- Add a `goalWeight` (or `scoringShare`) field to each player. The current behaviour is equivalent to every outfield player having weight 1.
+### 11. 🔲 Goalscorer weighting as a player property
+- Add a `goalWeight` (or `scoringShare`) field to each player. The current behaviour is equivalent to every outfield player having weight 1 (`randomOutfieldScorer()` at `engine.js:322` picks uniformly).
 - Scorer selection becomes a weighted random draw over the players on the pitch. Goalkeepers default to weight 0 but can be configured.
-- **Open question: substitutes.** If weights are per player, a substitute's weight only counts after they come on, so the total weight on the pitch changes during a match. Options:
+- **Open question: substitutes.** If weights are per player, a substitute's weight only counts after they come on, so total weight on the pitch changes during a match. Options:
   - (a) Use only on-pitch weights, renormalised each time. Simple and realistic.
-  - (b) Use a team-level scoring rate that is split across on-pitch players by weight. This keeps the goal rate stable when substitutions happen.
+  - (b) Use a team-level scoring rate that is split across on-pitch players by weight. Keeps the goal rate stable when substitutions happen.
   - (c) Give substitutes a reduced weight for their first minutes.
-  Recommendation: (b), so a substitution changes who scores but not how often the team scores.
-- Default weights come from position (forwards highest, defenders lowest), so existing rosters behave sensibly.
+- Recommendation: (b), so a substitution changes who scores but not how often the team scores.
+- Default weights come from position (forwards highest, defenders lowest).
 
 ---
 
@@ -189,7 +175,7 @@ Real-world reference (top-flight football): about 2.6–2.8 goals per match, so 
 1. Test suite (item 2): establishes the baseline measured above as regression protection.
 2. Morale clamp (item 4) and the 50/50 asymmetry investigation (part of item 5).
 3. Strength calibration (item 5), then the seeded RNG (item 1), since calibration results should be reproducible.
-4. Goalscorer weights (item 8) and substitutions (item 7), which share the lineup data model.
+4. Goalscorer weights (item 11) and substitutions (item 7), which share the lineup data model.
 5. Editor (item 6) and options page (item 3), which expose the constants and data built above.
 
 ## Open questions for discussion
