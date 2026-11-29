@@ -18,9 +18,9 @@ const BASE_SHOTS_PER_MATCH = 24; // total shot volume at balanced tactics (1 vs 
  * balancedGoals = average total goals in a 50/50 match at neutral settings.
  * See ROADMAP item 5 and docs.html for the measurements behind these values. */
 const GOAL_RATE_PRESETS = {
-  low: { goalDivisor: 1.4, goalChanceFloor: 0.225, balancedGoals: 2.17 },
-  medium: { goalDivisor: 1.2, goalChanceFloor: 0.25, balancedGoals: 2.45 },
-  high: { goalDivisor: 1.1, goalChanceFloor: 0.3, balancedGoals: 2.68 },
+  low: { goalDivisor: 1.25, goalChanceFloor: 0.25, balancedGoals: 2.39 },
+  medium: { goalDivisor: 1.15, goalChanceFloor: 0.27, balancedGoals: 2.56 },
+  high: { goalDivisor: 1.08, goalChanceFloor: 0.31, balancedGoals: 2.73 },
 };
 
 /* Experimental switches for the strength-conversion comparison (see ROADMAP).
@@ -121,10 +121,11 @@ const MATCH_STATUS = {
   FULL_TIME: 'Full time',
 };
 
-function makePlayer(name, position) {
+function makePlayer(name, position, goalWeight) {
   return {
     name,
     position, // 'GK' | 'DF' | 'MF' | 'FW'
+    goalWeight: goalWeight || 1, // default weight of 1 for backwards compatibility
     goalsToday: 0,
     yellowCards: 0,
     yellowCardTimes: [],
@@ -135,17 +136,17 @@ function makePlayer(name, position) {
 
 function makeStartingLineup() {
   return [
-    makePlayer('Goalkeeper', 'GK'),
-    makePlayer('Defender1', 'DF'),
-    makePlayer('Defender2', 'DF'),
-    makePlayer('Defender3', 'DF'),
-    makePlayer('Defender4', 'DF'),
-    makePlayer('Midfielder1', 'MF'),
-    makePlayer('Midfielder2', 'MF'),
-    makePlayer('Midfielder3', 'MF'),
-    makePlayer('Midfielder4', 'MF'),
-    makePlayer('Forward1', 'FW'),
-    makePlayer('Forward2', 'FW'),
+    makePlayer('Goalkeeper', 'GK', 0.0001),  // goalkeepers very low weight
+    makePlayer('Defender1', 'DF', 2),         // defenders
+    makePlayer('Defender2', 'DF', 2),
+    makePlayer('Defender3', 'DF', 2),
+    makePlayer('Defender4', 'DF', 2),
+    makePlayer('Midfielder1', 'MF', 5),       // midfielders
+    makePlayer('Midfielder2', 'MF', 5),
+    makePlayer('Midfielder3', 'MF', 5),
+    makePlayer('Midfielder4', 'MF', 5),
+    makePlayer('Forward1', 'FW', 10),         // forwards
+    makePlayer('Forward2', 'FW', 10),
   ];
 }
 
@@ -334,14 +335,15 @@ function createMatchEngine(config, rng) {
     if (side === 'home') {
       state.homeRedCards++;
       state.homeRedEvents.push({ name: player.name, minute: state.minute });
-      state.homeStrength -= state.homeStrength * 0.09;
-      addMorale('home', (rand() > 0.5 ? -1 : 1) * state.homeMorale * 0.15);
+      state.homeStrength -= state.homeStrength * 0.15;
+      // Baseline -5% morale, plus/minus 10% swing: range -15% to +5%.
+      // A team can be fired up by a red card, but the skew is negative.
+      addMorale('home', (-0.05 + (rand() * 0.2 - 0.1)) * state.homeMorale);
     } else {
       state.awayRedCards++;
       state.awayRedEvents.push({ name: player.name, minute: state.minute });
-      state.awayStrength -= state.awayStrength * 0.09;
-      // FIX: now symmetric with the home side (was -25%/+5%)
-      addMorale('away', (rand() > 0.5 ? -1 : 1) * state.awayMorale * 0.15);
+      state.awayStrength -= state.awayStrength * 0.15;
+      addMorale('away', (-0.05 + (rand() * 0.2 - 0.1)) * state.awayMorale);
     }
   }
 
