@@ -84,7 +84,63 @@ function fillSelect(sel, labels) {
   sel.innerHTML = labels.map((l) => `<option>${l}</option>`).join('');
 }
 
-function applyTeamSource() {
+function renderLineupEditor(containerId, lineupKey) {
+  const container = $(containerId);
+  const positions = ['GK', 'DF', 'MF', 'FW', 'DF', 'MF', 'FW', 'DF', 'MF', 'FW', 'DF'];
+  const weights = { GK: 0.0001, DF: 2, MF: 5, FW: 10 };
+  
+  let html = '';
+  positions.forEach((pos, i) => {
+    html += `
+      <div class="lineupPlayer" data-pos="${pos}">
+        <label>${pos === 'GK' ? 'Goalkeeper' : pos === 'DF' ? 'Defender' : pos === 'MF' ? 'Midfielder' : 'Forward'} ${i + 1}</label>
+        <input type="text" id="${lineupKey}_${i}_name" placeholder="Name" maxlength="30" />
+        <select id="${lineupKey}_${i}_position">
+          <option value="GK">Goalkeeper</option>
+          <option value="DF">Defender</option>
+          <option value="MF">Midfielder</option>
+          <option value="FW">Forward</option>
+        </select>
+        <input type="number" id="${lineupKey}_${i}_weight" placeholder="Weight" min="0.0001" step="any" value="${weights[pos]}" />
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+function readLineup(lineupKey) {
+  const container = $(`#${lineupKey}Container`);
+  if (!container) return null;
+  
+  const players = [];
+  const inputs = container.querySelectorAll('.lineupPlayer');
+  
+  inputs.forEach(inputDiv => {
+    const nameInput = inputDiv.querySelector(`[id$="_name"]`);
+    const positionSelect = inputDiv.querySelector(`[id$="_position"]`);
+    const weightInput = inputDiv.querySelector(`[id$="_weight"]`);
+    const pos = positionSelect ? positionSelect.value : inputDiv.dataset.pos;
+    
+    if (nameInput && weightInput) {
+      players.push({
+        name: nameInput.value.trim() || `Player ${parseInt(nameInput.id.split('_')[2]) + 1}`,
+        position: pos,
+        goalWeight: parseFloat(weightInput.value) || 1
+      });
+    }
+  });
+  
+  return players;
+}
+
+function readCustomLineups() {
+  const homeLineup = readLineup('homeLineup');
+  const awayLineup = readLineup('awayLineup');
+  
+  if (!homeLineup || !awayLineup) return null;
+  
+  return { homeLineup, awayLineup };
+}
   const src = TEAM_SOURCES[app.source];
   app.teamKind = src.kind;
   const isCustom = src.kind === 'custom';
@@ -97,6 +153,8 @@ function applyTeamSource() {
   if (isCustom) {
     app.teams = [];
     $('#teamList').innerHTML = '';
+    renderLineupEditor('homeLineupContainer', 'homeLineup');
+    renderLineupEditor('awayLineupContainer', 'awayLineup');
   } else {
     app.teams = isSamples
       ? SAMPLE_TEAMS
@@ -318,6 +376,16 @@ function proceedToMatch() {
   const neutralVenue = crowdIdx === 5;
   const directShares = usesDirectStrength(app.teamKind) ? customShares : null;
 
+  // Read custom lineups if using custom teams
+  let homeLineup, awayLineup;
+  if (isCustom) {
+    const lineups = readCustomLineups();
+    if (lineups) {
+      homeLineup = lineups.homeLineup;
+      awayLineup = lineups.awayLineup;
+    }
+  }
+
   const config = {
     homeStrength: directShares ? directShares.home : bucket.home,
     awayStrength: directShares ? directShares.away : bucket.away,
@@ -331,6 +399,8 @@ function proceedToMatch() {
     isSecondLeg,
     homeFirstLegGoals: isSecondLeg ? Number(homeLeg1) : 0,
     awayFirstLegGoals: isSecondLeg ? Number(awayLeg1) : 0,
+    homeLineup,
+    awayLineup,
   };
 
   // the engine draws the rest of its randomness from the same seeded stream

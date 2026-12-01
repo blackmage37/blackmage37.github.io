@@ -136,17 +136,17 @@ function makePlayer(name, position, goalWeight) {
 
 function makeStartingLineup() {
   return [
-    makePlayer('Goalkeeper', 'GK', 0.0001),  // goalkeepers very low weight
-    makePlayer('Defender1', 'DF', 2),         // defenders
-    makePlayer('Defender2', 'DF', 2),
-    makePlayer('Defender3', 'DF', 2),
-    makePlayer('Defender4', 'DF', 2),
-    makePlayer('Midfielder1', 'MF', 5),       // midfielders
-    makePlayer('Midfielder2', 'MF', 5),
-    makePlayer('Midfielder3', 'MF', 5),
-    makePlayer('Midfielder4', 'MF', 5),
-    makePlayer('Forward1', 'FW', 10),         // forwards
-    makePlayer('Forward2', 'FW', 10),
+    makePlayer('Goalkeeper', 'GK', 1),
+    makePlayer('Defender1', 'DF', 1),
+    makePlayer('Defender2', 'DF', 1),
+    makePlayer('Defender3', 'DF', 1),
+    makePlayer('Defender4', 'DF', 1),
+    makePlayer('Midfielder1', 'MF', 1),
+    makePlayer('Midfielder2', 'MF', 1),
+    makePlayer('Midfielder3', 'MF', 1),
+    makePlayer('Midfielder4', 'MF', 1),
+    makePlayer('Forward1', 'FW', 1),
+    makePlayer('Forward2', 'FW', 1),
   ];
 }
 
@@ -251,8 +251,8 @@ function createMatchEngine(config, rng) {
     awayRedCards: 0,
 
     // squads & events
-    homeLineup: makeStartingLineup(),
-    awayLineup: makeStartingLineup(),
+    homeLineup: cfg.homeLineup || makeStartingLineup(),
+    awayLineup: cfg.awayLineup || makeStartingLineup(),
     homeGoalEvents: [], // {name, minute}
     awayGoalEvents: [],
     homeRedEvents: [], // {name, minute}
