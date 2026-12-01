@@ -257,12 +257,28 @@ function createMatchEngine(config, rng) {
     awayGoalEvents: [],
     homeRedEvents: [], // {name, minute}
     awayRedEvents: [],
+    homeSubEvents: [], // {player, minute, incoming}
+    awaySubEvents: [], // {player, minute, incoming}
+
+    // substitution variables
+    subCount: 0,        // Total substitution instances made
+    maxSubs: 5,         // Maximum substitutions allowed (configurable, default 5)
+    extraTimeSubs: 1,   // Additional subs in extra time
+    homeSubs: 0,        // Total home substitutions made
+    awaySubs: 0,        // Total away substitutions made
 
     // result descriptors
     aggregateStatus: null,
     penalties: null, // {home, away} if a shootout happened
     isFinished: false,
   };
+
+  // After engine initialization, check for config override
+  // This allows the config page to set custom substitution limits
+  // (default is 5 if not specified)
+  if (typeof maxSubsFromConfig !== 'undefined') {
+    state.maxSubs = maxSubsFromConfig;
+  }
 
   function totalHomeGoals() {
     return cfg.homeFirstLegGoals + state.homeGoals;
@@ -321,10 +337,24 @@ function createMatchEngine(config, rng) {
   }
 
   function randomOutfieldScorer(lineup) {
-    // FIX: goalkeepers no longer score from open play.
+    // FIX: goalkeepers no longer score from open play
     const outfield = lineup.filter((p) => p.position !== 'GK');
     const pool = outfield.length > 0 ? outfield : lineup;
-    return pool[Math.floor(rand() * pool.length)];
+    
+    // Weighted random: pick a player with probability proportional to goalWeight
+    const totalWeight = pool.reduce((sum, p) => sum + (p.goalWeight || 0), 0);
+    if (totalWeight <= 0) {
+      return pool[Math.floor(rand() * pool.length)];
+    }
+    const random = rand() * totalWeight;
+    let cumulative = 0;
+    for (const player of pool) {
+      cumulative += player.goalWeight || 0;
+      if (random <= cumulative) {
+        return player;
+      }
+    }
+    return pool[pool.length - 1]; // fallback
   }
 
   function sendOff(side, player) {
@@ -346,6 +376,47 @@ function createMatchEngine(config, rng) {
       addMorale('away', (-0.05 + (rand() * 0.2 - 0.1)) * state.awayMorale);
     }
   }
+
+  function substitutePlayer(outgoingPlayer, incomingPlayer, reason) {
+  // Check if substitution is allowed based on maxSubs limit
+  if (state.subCount >= state.maxSubs) {
+    // Check if in extra time for additional subs
+    if (state.state === 'EXTRA_TIME' && state.subCount - state.maxSubs < state.extraTimeSubs) {
+      // Allow extra time sub
+    } else {
+      return false;
+    }
+  }
+  
+  // Increment substitution counter
+  state.subCount++;
+  
+  // Determine which side the outgoing player is on
+  const side = state.homeLineup.includes(outgoingPlayer) ? 'home' : 'away';
+  
+  // Remove outgoing player from lineup
+  const outgoingLineup = side === 'home' ? state.homeLineup : state.awayLineup;
+  const outgoingIndex = outgoingLineup.indexOf(outgoingPlayer);
+  if (outgoingIndex > -1) {
+    outgoingLineup.splice(outgoingIndex, 1);
+    state[side + 'Subs'] = (state[side + 'Subs'] || 0) + 1;
+  }
+  
+  // Add incoming player to lineup
+  const incomingLineup = side === 'home' ? state.homeLineup : state.awayLineup;
+  incomingLineup.push(incomingPlayer);
+  
+  // Log the substitution event
+  if (side === 'home') {
+    state.homeSubs = (state.homeSubs || 0) + 1;
+    state.homeSubEvents.push({ player: outgoingPlayer.name, minute: state.minute, incoming: incomingPlayer.name });
+  } else {
+    state.awaySubs = (state.awaySubs || 0) + 1;
+    state.awaySubEvents.push({ player: outgoingPlayer.name, minute: state.minute, incoming: incomingPlayer.name });
+  }
+  
+  return true;
+}
 
   function simulateFouls(side) {
     const potential = side === 'home' ? state.homePotentialFouls : state.awayPotentialFouls;
@@ -531,6 +602,7 @@ function createMatchEngine(config, rng) {
     simulateToEnd,
     totalHomeGoals,
     totalAwayGoals,
+    substitutePlayer,
   };
 }
 

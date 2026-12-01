@@ -21,6 +21,21 @@
     </section>
 
     <section class="config-panel">
+      <h3>Substitution settings</h3>
+      <p>Configure how many substitutions each team can make during a match. Substitutions are counted individually; a team that uses 2 subs in one minute has 2 toward its limit.</p>
+      <div class="field">
+        <label for="maxSubs">Max substitutions per match <span id="maxSubsVal"></span></label>
+        <input type="range" id="maxSubs" min="1" max="10" step="1" />
+        <span class="unit">(current: <span id="maxSubsDisp"></span>)</span>
+      </div>
+      <div class="field">
+        <label for="extraTimeSubs">Extra substitutions in extra time <span id="extraTimeSubsVal"></span></label>
+        <input type="range" id="extraTimeSubs" min="0" max="5" step="1" />
+        <span class="unit">(current: <span id="extraTimeSubsDisp"></span>)</span>
+      </div>
+    </section>
+
+    <section class="config-panel">
       <h3>Custom goal-rate constants</h3>
       <p>Adjust the goal-chance divisor and floor. The divisor softens the effect of strength on goal conversion; the floor sets a minimum conversion probability for every shot on target.</p>
       <div class="field">
