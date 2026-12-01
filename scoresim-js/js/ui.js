@@ -141,6 +141,8 @@ function readCustomLineups() {
   
   return { homeLineup, awayLineup };
 }
+
+function applyTeamSource() {
   const src = TEAM_SOURCES[app.source];
   app.teamKind = src.kind;
   const isCustom = src.kind === 'custom';
